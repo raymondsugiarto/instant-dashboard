@@ -20,18 +20,19 @@ The file goes to Matix, and what you read of it goes to the provider of this AI 
 
 ## Calls
 
-Every call sends `Authorization: Bearer <token>`. Calls that change something send `Content-Type: application/json` (no CSRF header is needed with a token). Errors are `{"error": {"code", "message"}}`: read `message`, fix the cause, and do not retry blindly. On `rate_limited` (429) wait for `Retry-After` seconds. On `plan_limit` or `subscription_read_only`, stop and tell the user.
+Every call sends `Authorization: Bearer <token>`. Calls that change something send `Content-Type: application/json` (no CSRF header is needed with a token). Errors are `{"error": {"code", "message"}}`: read `message`, fix the cause, and do not retry blindly. On `rate_limited` (429) or `too_many_queries` (429) wait for `Retry-After` seconds. On `busy` (503) pause briefly and retry once. On `plan_limit` or `subscription_read_only`, stop and tell the user.
 
 ### 1. Check the token and choose the workspace
 
 - `GET /auth/session` must answer 200. On 401 the token is wrong, expired or revoked: ask for a new one.
-- `GET /workspaces` lists workspaces with the user's role. Use one where the role is `editor`, `admin` or `owner`. If there are several, ask which. Call its id `W`.
+- `GET /workspaces` lists workspaces with the user's role. Uploading a new file requires **`admin` or `owner`** (an `editor` can only query/report on an existing data source and gets `403` on file upload). If there are several eligible workspaces, ask which. Call its id `W`.
 
-### 2. Upload the file
+### 2. Upload the file(s)
 
-- `POST /workspaces/W/data-sources/files?name=<Name>&file_name=<file name>&delimiter=<,|;|tab|...>` with the file as the body (`Content-Type: text/csv` or the Excel type). CSV needs a header row and UTF-8. The answer is the data source; its id is `S`.
+- First file: `POST /workspaces/W/data-sources/files?name=<Name>&file_name=<file name>&delimiter=<,|;|tab|...>` with the file as the body (`Content-Type: text/csv` or the Excel type). CSV needs a header row and UTF-8. The answer is the data source; its id is `S`.
+- Additional files for the same data source (optional): `POST /workspaces/W/data-sources/S/files?file_name=<file name>&delimiter=<,|;|tab|...>`.
 - `GET /workspaces/W/data-sources/S/tables`, then `GET .../S/columns?table=<table>`. An Excel file gives one table per visible sheet. Read every column name and type (`date`, `timestamp`, `integer`, `number`, `text`, ...).
-- If the upload fails with `invalid_file`, tell the user what the message says (usually the header row or the encoding).
+- If the upload fails with `invalid_file` (422), tell the user what the message says (usually the header row or the encoding). On `payload_too_large` (413), the file exceeds the server limit — ask the user for a smaller slice.
 
 ### 3. Understand the data
 
@@ -47,7 +48,7 @@ For each report you plan, run it first:
  "definition": {"version": 1, "query": {"mode": "sql", "sql": "SELECT region, SUM(revenue) AS revenue FROM \"sales\" GROUP BY region ORDER BY revenue DESC"}},
  "limit": 20}
 ```
-Read the columns and the first rows. Check that: no error (`query_invalid` says what to change), the column names are what the chart will use, the values are plausible (no empty result, no all-NULL column, totals roughly match the data), and dates are real dates. Fix the SQL and run again. **Only save a report whose preview you have read.** Use a new UUID for every run.
+Read the columns and the first rows. Check that: no error (`query_invalid` says what to change; `already_exists` means reuse a fresh UUID; `query_timeout` / `query_limit_exceeded` means simplify or aggregate more), the column names are what the chart will use, the values are plausible (no empty result, no all-NULL column, totals roughly match the data), and dates are real dates. Fix the SQL and run again. **Only save a report whose preview you have read.** Use a new UUID for every run.
 
 Use `GROUP BY`, `ORDER BY` and at most about 1,000 rows per report. Quote table and column names with double quotes.
 

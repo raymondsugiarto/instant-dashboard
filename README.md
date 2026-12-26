@@ -1,8 +1,8 @@
-# Matix Skills
+# Instant Dashboard (Matix Skills)
 
 Public AI skills for **Matix** (*One View, Every Insight*).
 
-Install a skill from this repository in Claude, ChatGPT, or OpenMausBot to connect to your Matix workspace with a personal API token and build dashboards directly from CSV or Excel files.
+Install a skill from `instant-dashboard` in Claude, ChatGPT, or OpenMausBot to connect to your Matix workspace with a personal API token and build dashboards directly from CSV or Excel files.
 
 > This repository contains only public AI skill definitions and documentation. The Matix server and web app live in a separate private repository.
 
@@ -16,8 +16,12 @@ Install a skill from this repository in Claude, ChatGPT, or OpenMausBot to conne
 
 1. In Matix, open **Your account → API tokens**, create a token (give it a clear name and expiry), and copy it once.
 2. Add [`matix-dashboard/SKILL.md`](./matix-dashboard/SKILL.md) to your AI tool as a skill, custom instructions, or paste it into chat.
-3. Share your Matix URL, your API token, and attach a `.csv` or `.xlsx` file.
+3. Share your Matix URL, your API token, and attach one or more `.csv` or `.xlsx` files.
 4. Type `/dashboard` followed by the questions you want answered.
+
+```bash
+git clone https://github.com/raymondsugiarto/instant-dashboard.git
+```
 
 ## Security
 
